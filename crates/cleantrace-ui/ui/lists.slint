@@ -1,0 +1,298 @@
+import { ListView } from "std-widgets.slint";
+import { Row, Ui, Ink, Glyph, Card, Txt, Heading, Small, ActionButton, ToolButton, ScanButton, Meter, Pill, Tile } from "shared.slint";
+
+component SearchBar inherits Rectangle {
+    height: 42px; horizontal-stretch: 1;
+    border-radius: 11px; border-width: 1px;
+    background: Ink.card; border-color: box.has-focus ? Ink.teal : Ink.rule;
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 5px; spacing: 10px;
+        Glyph { source: @image-url("icons/search.svg"); width: 18px; }
+        Rectangle {
+            horizontal-stretch: 1; clip: true;
+            if Ui.query == "": Txt { width: 100%; text: Ui.de ? "Suchen …" : "Search …"; color: Ink.muted; }
+            box := TextInput {
+                width: parent.width; height: parent.height;
+                font-size: 14px; color: Ink.text; vertical-alignment: center;
+                single-line: true;
+                text <=> Ui.query;
+                edited => { Ui.refresh(); }
+            }
+        }
+        if Ui.query != "": ToolButton {
+            icon: @image-url("icons/close.svg");
+            label: Ui.de ? "Zurücksetzen" : "Clear";
+            activated => { Ui.query = ""; Ui.refresh(); }
+        }
+    }
+}
+
+component MenuButton inherits ActionButton {
+    in property <bool> filter-mode;
+    has-icon: true;
+    icon: filter-mode ? @image-url("icons/filter.svg") : @image-url("icons/sort.svg");
+    label: filter-mode ? (Ui.filter == 0 ? "Filter" : Ui.filters[Ui.filter]) : Ui.sorts[Ui.sorting];
+    activated => { menu.show(); }
+    menu := PopupWindow {
+        x: root.width - self.width; y: root.height + 5px;
+        width: root.filter-mode ? 258px : 185px; height: (root.filter-mode ? 7 : 4) * 40px + 12px;
+        Card {
+            border-radius: 12px;
+            VerticalLayout {
+                padding: 6px;
+                for option[i] in (root.filter-mode ? Ui.filters : Ui.sorts): Rectangle {
+                    height: 40px;
+                    border-radius: 8px; background: hit.has-hover ? Ink.soft : Ink.card;
+                    HorizontalLayout {
+                        padding-left: 10px; padding-right: 12px;
+                        Txt { text: option; horizontal-stretch: 1; }
+                        if i == (root.filter-mode ? Ui.filter : Ui.sorting): Glyph {
+                            source: @image-url("icons/check.svg"); colorize: Ink.teal;
+                        }
+                    }
+                    hit := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if root.filter-mode { Ui.filter = i; } else { Ui.sorting = i; }
+                            menu.close(); Ui.refresh();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ItemIcon inherits Rectangle {
+    in property <Row> item;
+    width: 40px; min-height: 40px;
+    if item.custom-icon: Image { source: root.item.icon; image-fit: contain; width: 36px; height: 36px; }
+    if !item.custom-icon && item.initial != "": Rectangle {
+        width: 36px; height: 36px; border-radius: 11px;
+        property <[color]> tones: [#158b83,#596bc5,#2b7fbd,#9962cd,#b56233,#3a885d];
+        property <color> shade: tones[root.item.tint];
+        background: @linear-gradient(145deg, shade.brighter(0.25), shade);
+        Heading { text: root.item.initial; color: white; font-size: 19px; }
+    }
+    if !item.custom-icon && item.initial == "": Tile {
+        icon: Ui.page == 6 ? @image-url("icons/ban.svg") : Ui.page == 1 ? @image-url("icons/folder.svg") : Ui.icons[Ui.page];
+        tone: root.item.status == 0 ? Ink.teal : root.item.status == 1 ? Ink.warning :
+            root.item.status == 2 ? Ink.blue : root.item.status == 3 ? Ink.purple : Ink.muted;
+        fill: root.item.status == 0 ? Ink.tint : root.item.status == 1 ? Ink.peach :
+            root.item.status == 2 ? Ink.sky : root.item.status == 3 ? Ink.lavender : Ink.soft;
+    }
+}
+
+component ResultRow inherits Rectangle {
+    in property <Row> item;
+    height: 76px;
+    background: item.selected ? Ink.tint : tap.has-hover ? Ink.soft : transparent;
+    animate background { duration: 100ms; }
+    tap := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Ui.inspect(root.item.id); }
+    }
+    HorizontalLayout {
+        padding-left: 13px; padding-right: 15px; spacing: 12px;
+        if Ui.results: Rectangle {
+            width: 27px;
+            Rectangle {
+                width: 19px; height: 19px; border-radius: 6px;
+                border-width: 1.5px;
+                border-color: root.item.selected || (check.has-hover && root.item.pickable) ? Ink.primary :
+                    root.item.pickable ? Ink.muted : Ink.rule;
+                background: root.item.selected ? Ink.primary : root.item.pickable ? Ink.card : Ink.soft;
+                if root.item.selected: Glyph { width: 15px; height: 15px; source: @image-url("icons/check.svg"); colorize: white; }
+                if !root.item.pickable: Glyph { width: 13px; height: 13px; source: @image-url("icons/shield.svg"); }
+            }
+            check := TouchArea {
+                enabled: root.item.pickable && !Ui.busy && !Ui.scanning;
+                mouse-cursor: pointer;
+                clicked => { Ui.toggle(root.item.id); }
+            }
+        }
+        ItemIcon { item: root.item; }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 4px;
+            Txt { text: root.item.title; font-weight: 600; }
+            Small { text: root.item.subtitle; }
+        }
+        if Ui.results: Rectangle {
+            width: 188px;
+            Pill { status: root.item.status; label: root.item.tag; }
+        }
+        if Ui.results && root.width > 784px: Small { text: root.item.date; width: 88px; horizontal-alignment: right; }
+        if Ui.results || Ui.page == 4 || Ui.page == 5: Txt {
+            text: root.item.size; font-weight: 600; horizontal-alignment: right; width: 86px; font-size: 13px;
+        }
+        if Ui.results || Ui.page == 5: Glyph { source: @image-url("icons/chevron.svg"); width: 16px; }
+        if Ui.page == 3 || Ui.page == 4: Rectangle {
+            width: row-action.preferred-width;
+            row-action := ActionButton {
+            width: parent.width;
+            enabled: !Ui.busy && !Ui.scanning;
+            label: Ui.page == 3 ? (Ui.de ? "Entfernen" : "Remove") : (Ui.de ? "Wiederherstellen" : "Restore");
+            tone: Ui.page == 3 ? Ink.red : Ink.teal;
+            activated => { Ui.prompt(root.item.id); }
+            }
+        }
+        if Ui.page == 6: Rectangle {
+            width: 38px;
+            ToolButton {
+            icon: @image-url("icons/close.svg");
+            label: Ui.de ? "Ausschluss aufheben" : "Remove exclusion";
+            activated => { if !Ui.busy && !Ui.scanning { Ui.exclude(root.item.id); } }
+            }
+        }
+    }
+    Rectangle { height: 1px; y: parent.height - 1px; x: 14px; width: parent.width - 28px; background: Ink.rule; }
+}
+
+component Empty inherits Rectangle {
+    property <bool> initial: Ui.page <= 3 && !Ui.scanned;
+    property <bool> filtering: Ui.query != "" || Ui.filter != 0;
+    VerticalLayout {
+        alignment: center; spacing: 10px; padding: 24px;
+        Rectangle {
+            height: 62px;
+            Tile { icon: root.filtering ? @image-url("icons/search.svg") : Ui.icons[Ui.page]; side: 54px; }
+        }
+        Heading {
+            horizontal-alignment: center;
+            text: root.filtering ? (Ui.de ? "Keine Treffer" : "No results") :
+                root.initial ? (Ui.scanning ? (Ui.de ? "Scan läuft …" : "Scanning …") : (Ui.de ? "Noch kein Scan" : "No scans yet")) :
+                Ui.page == 4 ? (Ui.de ? "Papierkorb ist leer" : "Trash is empty") :
+                Ui.page == 5 ? (Ui.de ? "Noch keine Bereinigungen" : "No cleanups yet") :
+                Ui.page == 6 ? (Ui.de ? "Keine Ausschlüsse" : "No exclusions") :
+                (Ui.de ? "Keine Einträge gefunden" : "No entries found");
+        }
+        Small {
+            wrap: word-wrap; horizontal-alignment: center;
+            text: root.filtering ? (Ui.de ? "Ändere die Suche oder den Filter." : "Try another search or filter.") :
+                root.initial ? (Ui.de ? "Der Systemscan prüft alle Bereiche mit Lesezugriff." : "The system scan checks all locations with read-only access.") :
+                Ui.page == 4 ? (Ui.de ? "Hier erscheinen nur mit TrashSweeper verschobene Dateien." : "Only items moved by TrashSweeper appear here.") :
+                Ui.page == 5 ? (Ui.de ? "Bereinigungen und Wiederherstellungen werden hier protokolliert." : "Cleanups and restores are logged here.") :
+                Ui.page == 6 ? (Ui.de ? "Pfade können in der Detailansicht eines Fundes ausgeschlossen werden." : "Exclude a path from the details of a scan result.") :
+                (Ui.de ? "Ein erneuter Scan aktualisiert diese Übersicht." : "Run a new scan to refresh this view.");
+        }
+    }
+}
+
+component OptionRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <image> icon;
+    in property <string> first;
+    in property <string> second;
+    in property <bool> active;
+    callback change();
+    height: 44px; spacing: 12px;
+    Glyph { source: root.icon; colorize: Ink.teal; }
+    Txt { text: root.label; font-weight: 600; horizontal-stretch: 1; }
+    Rectangle {
+        background: Ink.soft; border-radius: 11px; width: 226px;
+        HorizontalLayout {
+            padding: 4px;
+            for option[i] in [root.first,root.second]: Rectangle {
+                property <bool> chosen: root.active == (i == 1);
+                background: chosen ? Ink.card : touch.has-hover ? Ink.tint : transparent;
+                border-radius: 8px;
+                animate background { duration: 130ms; }
+                Txt {
+                    text: option; font-weight: 600; horizontal-alignment: center;
+                    color: parent.chosen ? Ink.teal : Ink.muted;
+                }
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { if !parent.chosen {root.change();} }
+                }
+            }
+        }
+    }
+}
+
+component Preferences inherits Card {
+    height: 215px;
+    VerticalLayout {
+        padding: 22px; spacing: 10px;
+        HorizontalLayout {
+            Heading { text: Ui.de ? "Darstellung" : "Appearance"; horizontal-stretch: 1; }
+            Small { text: "TrashSweeper  0.1.0"; }
+        }
+        OptionRow {
+            label: Ui.de ? "Farbschema" : "Theme"; icon: @image-url("icons/sun.svg");
+            first: Ui.de ? "Hell" : "Light"; second: Ui.de ? "Dunkel" : "Dark";
+            active: Ui.night; change => {Ui.theme();}
+        }
+        Rectangle { height: 1px; background: Ink.rule; }
+        OptionRow {
+            label: Ui.de ? "Sprache" : "Language"; icon: @image-url("icons/language.svg");
+            first: "Deutsch"; second: "English";
+            active: !Ui.de; change => {Ui.language();}
+        }
+    }
+}
+
+export component Lists inherits VerticalLayout {
+    spacing: 15px;
+    if Ui.page == 6: Preferences {}
+    if Ui.page > 2 && Ui.page < 6: Small {
+        height: 27px; color: Ink.label;
+        text: Ui.page == 3 ? (Ui.de ? "Ungenutzte Abhängigkeiten laut Paketmanager. Jede Entfernung erfordert eine Bestätigung." :
+            "Unused dependencies reported by your package manager. Confirm each removal separately.") :
+            Ui.page == 4 ? (Ui.de ? "Von TrashSweeper verschobene Dateien. Speicher wird erst nach dem Leeren frei." :
+            "Items moved by TrashSweeper. Space is reclaimed only after emptying the trash.") :
+            (Ui.de ? "Protokoll deiner Bereinigungen und Wiederherstellungen." : "A log of your cleanups and restores.");
+    }
+    if Ui.scanning: VerticalLayout {
+        height: 41px; spacing: 6px;
+        HorizontalLayout {
+            Small { text: Ui.phase; horizontal-stretch: 1; }
+            Small { text: round(100 * Ui.progress) + " %"; color: Ink.teal; }
+        }
+        Meter {}
+    }
+    HorizontalLayout {
+        spacing: 10px; height: 42px;
+        if Ui.page == 6: Heading { text: Ui.de ? "Ausschlussliste" : "Exclusions"; width: 200px; }
+        SearchBar {}
+        if Ui.results: MenuButton { filter-mode: true; height: 42px; }
+        if Ui.results: MenuButton { height: 42px; }
+    }
+    Card {
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding: 3px;
+            if Ui.rows.length > 0: HorizontalLayout {
+                height: 44px; padding-left: 18px; padding-right: 16px; spacing: 10px;
+                Small {
+                    text: Ui.rows.length == 1 ? (Ui.de ? "1 Eintrag" : "1 entry") :
+                        Ui.rows.length + (Ui.de ? " Einträge" : " entries");
+                    horizontal-stretch: 1;
+                }
+                if Ui.results: Small {
+                    text: (Ui.de ? "Freigebbar  " : "Reclaimable  ") + Ui.scope-size;
+                    color: Ink.teal; font-weight: 600;
+                }
+            }
+            if Ui.rows.length > 0: Rectangle { height: 1px; background: Ink.rule; }
+            if Ui.rows.length > 0: ListView {
+                vertical-stretch: 1;
+                for entry in Ui.rows: ResultRow { item: entry; }
+            }
+            if Ui.rows.length == 0: Empty { vertical-stretch: 1; }
+        }
+    }
+    if Ui.results: HorizontalLayout {
+        height: 42px; spacing: 10px;
+        Txt { text: Ui.count + (Ui.de ? " ausgewählt" : " selected") + "   ·   " + Ui.selected-size; horizontal-stretch: 1; color: Ink.label; }
+        if Ui.count > 0: ActionButton {
+            label: Ui.de ? "Auswahl aufheben" : "Clear selection"; plain: true;
+            activated => { Ui.toggle(-1); }
+        }
+        ActionButton {
+            label: Ui.de ? "In den Papierkorb" : "Move to trash"; primary: true; has-icon: true; icon: Ui.icons[4];
+            enabled: Ui.count > 0 && !Ui.busy && !Ui.scanning;
+            activated => { Ui.prompt(-1); }
+        }
+    }
+}

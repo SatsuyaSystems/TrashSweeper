@@ -1,0 +1,188 @@
+import { Ui, Ink, Glyph, Card, Txt, Heading, Small, ActionButton, ScanButton, Meter, Tile } from "shared.slint";
+
+component Hero inherits Rectangle {
+    in property <length> pad: self.width < 720px ? 22px : 32px;
+    background: @linear-gradient(112deg, Ui.night ? #153435 : #e4f9f4 0%, Ui.night ? #154445 : #ccf4e9 100%);
+    border-radius: 20px;
+    border-width: 1px;
+    border-color: Ui.night ? #24524d : #c2ece3;
+    Image {
+        source: @image-url("icons/scan-art.svg");
+        width: min(parent.width * 0.49, 492px); height: parent.height;
+        x: parent.width - self.width - 6px;
+        image-fit: contain;
+    }
+    VerticalLayout {
+        x: root.pad; width: root.width * 0.53 - root.pad;
+        alignment: center;
+        Heading {
+            height: 40px;
+            font-size: root.width > 740px ? 27px : 23px;
+            color: Ui.night ? #effffc : #123936;
+            letter-spacing: -0.65px;
+            text: Ui.scanning ? (Ui.de ? "Scan läuft …" : "Scanning …") :
+                Ui.scanned ? (Ui.de ? "Scan abgeschlossen" : "Scan complete") :
+                (Ui.de ? "Bereit zum Scannen" : "Ready to scan");
+        }
+        Rectangle { height: 5px; }
+        if !Ui.scanning: Txt {
+            height: 48px;
+            font-size: root.width > 740px ? 15px : 14px;
+            wrap: word-wrap;
+            color: Ui.night ? #b5d7d4 : #3f6263;
+            text: Ui.scanned ? (Ui.de ? "Bis zu " + Ui.potential + " freigebbar. Prüfe die Ergebnisse vor der Bereinigung." :
+                "Up to " + Ui.potential + " potentially reclaimable. Review the results before cleaning.") :
+                (Ui.de ? "Finde App-Überreste, ungenutzte Pakete und Caches auf deinem System." :
+                    "Find app leftovers, unused packages and caches on your system.");
+        }
+        if Ui.scanning: VerticalLayout {
+            height: 48px; spacing: 6px;
+            HorizontalLayout {
+                Small { text: Ui.phase; color: Ink.label; horizontal-stretch: 1; }
+                Txt { text: round(100 * Ui.progress) + " %"; color: Ink.teal; font-weight: 700; }
+            }
+            Meter { background: Ui.night ? #36625f : #bae7db; }
+        }
+        Rectangle { height: root.height > 200px ? 21px : 12px; }
+        HorizontalLayout { vertical-stretch: 1;
+            spacing: 10px; height: 44px;
+            ScanButton { height: 44px; inset: 21px; }
+            if Ui.scanned && !Ui.scanning && Ui.warnings != "" : ActionButton {
+                label: Ui.de ? "Hinweise" : "Notes";
+                plain: true;
+                activated => { Ui.message(self.label, Ui.warnings); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+}
+
+component LegendLine inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <color> dot;
+    spacing: 9px;
+    Rectangle { width: 9px; Rectangle { height: 9px; border-radius: 5px; background: root.dot; } }
+    Small { text: root.label; color: Ink.label; horizontal-stretch: 1; }
+    Txt { text: root.value; font-size: 13px; font-weight: 600; }
+}
+
+component DiskCard inherits Card {
+    in property <length> pad: self.width < 370px ? 17px : 24px;
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        padding: root.pad;
+        HorizontalLayout { vertical-stretch: 1;
+            height: 26px; spacing: 8px;
+            Heading { text: Ui.de ? "Speicherplatz" : "Storage"; horizontal-stretch: 1; }
+            Glyph { source: @image-url("icons/drive.svg"); width: 17px; min-height: 17px; }
+            Small { text: "Home"; }
+        }
+        Rectangle { height: 10px; }
+        HorizontalLayout { vertical-stretch: 1;
+            spacing: root.width < 370px ? 14px : 25px;
+            Rectangle {
+                width: min(154px,root.width * 0.35,root.height - 82px);
+                min-height: self.width;
+                Image { source: Ui.chart; image-fit: contain; width: 100%; height: 100%; }
+                VerticalLayout {
+                    alignment: center;
+                    Heading {
+                        font-size: root.width < 370px ? 21px : 26px;
+                        text: Ui.percent + "%"; horizontal-alignment: center;
+                    }
+                    Small { text: Ui.de ? "Belegt" : "Used"; horizontal-alignment: center; font-size: 12px; }
+                }
+            }
+            VerticalLayout {
+                alignment: center; spacing: 12px;
+                LegendLine { dot: Ink.primary; label: Ui.de ? "Belegt" : "Used"; value: Ui.used; }
+                LegendLine { dot: Ui.night ? #38675f : #a9e7da; label: Ui.de ? "Frei" : "Free"; value: Ui.free; }
+                Rectangle { height: 1px; background: Ink.rule; }
+                HorizontalLayout {
+                    Small { text: Ui.de ? "Gesamt" : "Total"; color: Ink.label; }
+                    Txt { text: Ui.capacity; horizontal-alignment: right; font-size: 13px; font-weight: 700; }
+                }
+            }
+        }
+    }
+}
+
+component JumpRow inherits Rectangle {
+    in property <int> page;
+    in property <string> value;
+    vertical-stretch: 1;
+    background: touch.has-hover ? Ink.soft : transparent;
+    border-radius: 10px;
+    animate background { duration: 130ms; }
+    HorizontalLayout {
+        padding-left: 6px; padding-right: 5px; spacing: 11px;
+        Tile {
+            icon: Ui.icons[root.page];
+            side: 34px;
+            tone: root.page == 1 ? Ink.purple : root.page == 2 ? Ink.blue : Ink.warning;
+            fill: root.page == 1 ? Ink.lavender : root.page == 2 ? Ink.sky : Ink.peach;
+        }
+        Txt { text: root.page == 2 ? "Cache" : Ui.titles[root.page]; horizontal-stretch: 1; font-weight: 500; }
+        Txt { text: Ui.scanned ? root.value : "–"; font-weight: 600; color: Ui.scanned ? Ink.text : Ink.muted; }
+        Glyph { source: @image-url("icons/chevron.svg"); width: 16px; min-height: 16px; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Ui.navigate(root.page); } }
+}
+
+component ResultsCard inherits Card {
+    in property <length> pad: self.width < 370px ? 17px : 24px;
+    VerticalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        padding: root.pad - 6px;
+        padding-top: root.pad; padding-bottom: 12px;
+        HorizontalLayout { vertical-stretch: 1;
+            height: 26px; padding-left: 6px; padding-right: 6px;
+            Heading { text: Ui.de ? "Scan-Ergebnisse" : "Scan results"; horizontal-stretch: 1; }
+            if Ui.scanned: Txt { text: Ui.potential; font-weight: 700; color: Ink.teal; }
+        }
+        Rectangle { height: 10px; }
+        JumpRow { page: 1; value: Ui.apps; }
+        JumpRow { page: 2; value: Ui.caches; }
+        JumpRow { page: 3; value: Ui.packages; }
+    }
+}
+
+component Activity inherits Card {
+    VerticalLayout {
+        padding-left: 24px; padding-right: 18px; padding-top: 13px; padding-bottom: 15px;
+        HorizontalLayout { vertical-stretch: 1;
+            height: 40px;
+            Heading { text: Ui.de ? "Letzte Aktivität" : "Recent activity"; horizontal-stretch: 1; }
+            ActionButton {
+                plain: true; inset: 8px;
+                label: Ui.de ? "Verlauf anzeigen" : "View history";
+                activated => { Ui.navigate(5); }
+            }
+        }
+        HorizontalLayout { vertical-stretch: 1;
+            spacing: 14px;
+            Tile { icon: Ui.icons[5]; fill: Ink.soft; tone: Ink.muted; side: 40px; }
+            VerticalLayout {
+                alignment: center; horizontal-stretch: 1; spacing: 3px;
+                Txt {
+                    text: Ui.recent == "" ? (Ui.de ? "Noch keine Bereinigungen" : "No cleanups yet") : Ui.recent;
+                    font-weight: 600;
+                }
+                Small {
+                    text: Ui.recent == "" ? (Ui.de ? "Deine letzte Bereinigung erscheint hier." :
+                        "Your latest cleanup will appear here.") : Ui.recent-date;
+                }
+            }
+        }
+    }
+}
+
+export component Dashboard inherits VerticalLayout {
+    spacing: 20px;
+    Hero { min-height: 184px; preferred-height: 228px; max-height: 280px; vertical-stretch: 2; }
+    HorizontalLayout {
+        spacing: 20px; min-height: 202px; preferred-height: 244px; max-height: 290px; vertical-stretch: 2;
+        DiskCard { horizontal-stretch: 1; }
+        ResultsCard { horizontal-stretch: 1; }
+    }
+    Activity { min-height: 115px; preferred-height: 141px; max-height: 166px; vertical-stretch: 1; }
+}

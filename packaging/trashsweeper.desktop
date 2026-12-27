@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=TrashSweeper
+GenericName=Application cleanup
+GenericName[de]=Anwendungsbereinigung
+Comment=Review app leftovers, caches and unused dependencies
+Comment[de]=App-Überreste, Caches und ungenutzte Abhängigkeiten prüfen
+Exec=trashsweeper
+Icon=trashsweeper
+Terminal=false
+StartupNotify=true
+Categories=System;Filesystem;
+Keywords=storage;cleanup;cache;packages;trash;
+Keywords[de]=Speicherplatz;Bereinigung;Cache;Pakete;Papierkorb;

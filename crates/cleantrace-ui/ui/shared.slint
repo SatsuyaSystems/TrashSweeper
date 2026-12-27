@@ -1,0 +1,214 @@
+export struct Row {
+    id: int, title: string, subtitle: string, tag: string, size: string, date: string,
+    status: int, pickable: bool, selected: bool, icon: image, custom-icon: bool, initial: string, tint: int,
+}
+
+export global Ui {
+    in-out property <bool> de: true;
+    in-out property <bool> night;
+    in-out property <int> page;
+    in-out property <int> modal;
+    in-out property <int> tip: -1;
+    in-out property <length> tip-y;
+    in-out property <bool> scanned;
+    in-out property <bool> scanning;
+    in-out property <bool> busy;
+    in-out property <float> progress;
+    in-out property <string> phase;
+    in-out property <string> last-scan;
+    in-out property <string> capacity;
+    in-out property <string> used;
+    in-out property <string> free;
+    in-out property <int> percent;
+    in-out property <image> chart;
+    in-out property <string> potential;
+    in-out property <string> apps;
+    in-out property <string> caches;
+    in-out property <string> packages;
+    in-out property <string> recent;
+    in-out property <string> recent-date;
+    in-out property <string> query;
+    in-out property <int> filter;
+    in-out property <int> sorting;
+    in-out property <[Row]> rows;
+    in-out property <int> count;
+    in-out property <string> selected-size;
+    in-out property <string> scope-size;
+    in-out property <string> warnings;
+    in-out property <Row> item;
+    in-out property <string> reason;
+    in-out property <string> safety;
+    in-out property <string> method;
+    in-out property <string> confidence;
+    in-out property <string> files;
+    in-out property <string> preview;
+    in-out property <string> confirmation;
+    in-out property <string> confirm-list;
+    in-out property <string> detail;
+    out property <bool> results: page == 1 || page == 2;
+    out property <[string]> titles: de ? ["Übersicht","App-Überreste","Cache-Bereinigung","Verwaiste Pakete","Papierkorb","Verlauf","Einstellungen"] :
+        ["Overview","App leftovers","Cache cleanup","Orphaned packages","Trash","History","Settings"];
+    out property <[image]> icons: [@image-url("icons/dashboard.svg"),@image-url("icons/leftovers.svg"),@image-url("icons/cache.svg"),
+        @image-url("icons/box.svg"),@image-url("icons/trash.svg"),@image-url("icons/history.svg"),@image-url("icons/settings.svg")];
+    out property <[string]> filters: de ? ["Alle","Verwaist","Möglicherweise verwaist","Installiert","Geschützt","Unbekannt","Auswählbar"] :
+        ["All","Orphaned","Possibly orphaned","Installed","Protected","Unknown","Selectable"];
+    out property <[string]> sorts: de ? ["Größe","Name","Geändert","Bewertung"] : ["Size","Name","Modified","Status"];
+    callback navigate(int);
+    callback scan();
+    callback theme();
+    callback language();
+    callback refresh();
+    callback toggle(int);
+    callback inspect(int);
+    callback exclude(int);
+    callback open(int);
+    callback prompt(int);
+    callback confirm();
+    callback message(string,string);
+}
+
+export global Ink {
+    out property <color> canvas: Ui.night ? #10171f : #f6f8fb;
+    out property <color> card: Ui.night ? #19232d : #ffffff;
+    out property <color> rule: Ui.night ? #2c3946 : #e4e9f0;
+    out property <color> soft: Ui.night ? #202e39 : #f1f5f9;
+    out property <color> text: Ui.night ? #eef4fa : #152337;
+    out property <color> label: Ui.night ? #c4cfdb : #475970;
+    out property <color> muted: Ui.night ? #9cafc0 : #6b7b90;
+    out property <color> teal: Ui.night ? #5cddc7 : #007f70;
+    out property <color> tint: Ui.night ? #183d3d : #e1f7f1;
+    out property <color> primary: Ui.night ? #108878 : #008b79;
+    out property <color> warning: Ui.night ? #ffbc73 : #a35b09;
+    out property <color> peach: Ui.night ? #413224 : #fff2df;
+    out property <color> purple: Ui.night ? #bcadff : #7854d7;
+    out property <color> lavender: Ui.night ? #352d51 : #f0ebff;
+    out property <color> blue: Ui.night ? #90b4ff : #3d73d9;
+    out property <color> sky: Ui.night ? #203658 : #eaf2ff;
+    out property <color> red: Ui.night ? #ff9a94 : #b94443;
+}
+
+export component Txt inherits Text {
+    color: Ink.text;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+    min-width: 0;
+}
+export component Heading inherits Txt {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+export component Small inherits Txt {
+    color: Ink.muted;
+    font-size: 13px;
+}
+export component Glyph inherits Image {
+    width: 20px; min-height: 20px;
+    image-fit: contain;
+    colorize: Ink.muted;
+}
+export component Card inherits Rectangle {
+    background: Ink.card;
+    border-color: Ink.rule;
+    border-width: 1px;
+    border-radius: 17px;
+}
+export component Tile inherits Rectangle {
+    in property <image> icon;
+    in property <color> tone: Ink.teal;
+    in property <length> side: 38px;
+    in property <color> fill: Ink.tint;
+    width: side; min-height: side;
+    Rectangle { width: root.side; height: root.side;
+    border-radius: root.side * 0.29;
+    background: root.fill;
+    Glyph { source: root.icon; colorize: root.tone; width: root.side * 0.54; height: self.width; } }
+}
+export component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> plain: false;
+    in property <bool> enabled: true;
+    in property <length> inset: 16px;
+    in property <color> tone: primary ? white : (plain ? Ink.teal : Ink.label);
+    callback activated();
+    height: 40px;
+    preferred-width: caption.preferred-width + (has-icon ? 26px : 0px) + 2 * inset;
+    min-width: self.preferred-width;
+    border-radius: 10px;
+    border-width: primary || plain ? 0px : 1px;
+    border-color: hit.has-hover ? Ink.teal : Ink.rule;
+    background: !enabled ? Ink.soft : hit.pressed ? (primary ? #00645b : Ink.tint) :
+        primary ? (danger ? (hit.has-hover ? #ae3939 : #be4646) :
+            hit.has-hover ? #00786a : Ink.primary) :
+        hit.has-hover ? (plain ? Ink.tint : Ink.soft) : plain ? transparent : Ink.card;
+    animate background, border-color { duration: 130ms; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { if root.enabled {root.activated();} }
+    HorizontalLayout {
+        padding-left: root.inset; padding-right: root.inset; spacing: 8px; alignment: center;
+        if root.has-icon: Glyph { width: 18px; min-height: 18px; source: root.icon; colorize: root.enabled ? root.tone : Ink.muted; }
+        caption := Txt { text: root.label; font-weight: 600; color: root.enabled ? root.tone : Ink.muted; }
+    }
+    hit := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+}
+
+export component ToolButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> outlined;
+    callback activated();
+    height: 38px; width: 38px;
+    border-radius: 11px;
+    border-color: Ink.rule; border-width: outlined ? 1px : 0;
+    background: hit.has-hover ? Ink.tint : outlined ? Ink.card : transparent;
+    animate background { duration: 140ms; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {root.activated();}
+    Glyph { source: root.icon; colorize: hit.has-hover ? Ink.teal : Ink.label; width: 19px; min-height: 19px; }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { root.activated(); } }
+}
+
+export component ScanButton inherits ActionButton {
+    primary: !Ui.scanning;
+    enabled: !Ui.busy;
+    has-icon: true;
+    label: Ui.scanning ? (Ui.de ? "Abbrechen" : "Cancel") :
+        Ui.scanned ? (Ui.de ? "Erneut scannen" : "Scan again") : (Ui.de ? "Scan starten" : "Start scan");
+    icon: Ui.scanning ? @image-url("icons/stop.svg") : @image-url("icons/scan.svg");
+    activated => { Ui.scan(); }
+}
+
+export component Pill inherits Rectangle {
+    in property <string> label;
+    in property <int> status;
+    height: 26px;
+    width: min(185px, caption.preferred-width + 20px);
+    border-radius: 8px;
+    background: status == 0 ? Ink.tint : status == 1 ? Ink.peach : status == 2 ? Ink.sky : status == 3 ? Ink.lavender : Ink.soft;
+    caption := Small {
+        x: 10px; width: parent.width - 20px;
+        text: root.label; font-size: 12px; font-weight: 600;
+        color: root.status == 0 ? Ink.teal : root.status == 1 ? Ink.warning :
+            root.status == 2 ? Ink.blue : root.status == 3 ? Ink.purple : Ink.muted;
+    }
+}
+
+export component Meter inherits Rectangle {
+    height: 6px; border-radius: 3px; background: Ink.rule;
+    Rectangle {
+        x: 0px; width: max(4px, parent.width * Ui.progress); border-radius: 3px;
+        background: Ink.primary;
+        animate width { duration: 200ms; easing: ease-out; }
+    }
+}

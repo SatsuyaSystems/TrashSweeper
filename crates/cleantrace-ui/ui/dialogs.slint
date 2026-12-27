@@ -1,0 +1,136 @@
+import { ScrollView } from "std-widgets.slint";
+import { Row, Ui, Ink, Glyph, Card, Txt, Heading, Small, ActionButton, ToolButton, Pill, Tile } from "shared.slint";
+import { ItemIcon } from "lists.slint";
+
+component Datum inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    alignment: center; spacing: 5px;
+    Small { text: root.label; font-size: 12px; }
+    Txt { text: root.value; font-size: 13px; font-weight: 600; }
+}
+
+component ReviewText inherits ScrollView {
+    in property <string> content;
+    horizontal-scrollbar-policy: always-off;
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, body.preferred-height + 8px);
+    body := Text {
+        x: 0px; y: 0px; width: root.visible-width - 12px;
+        height: self.preferred-height;
+        text: root.content; color: Ink.label; font-size: 14px; wrap: char-wrap;
+        vertical-alignment: top;
+    }
+}
+
+component Details inherits Card {
+    height: 562px; width: 608px;
+    VerticalLayout {
+        padding: 26px; spacing: 15px;
+        HorizontalLayout {
+            height: 46px; spacing: 12px;
+            ItemIcon { item: Ui.item; }
+            Heading { text: Ui.item.title; font-size: 20px; horizontal-stretch: 1; }
+            Rectangle {
+                width: badge.width;
+                badge := Pill { label: Ui.item.tag; status: Ui.item.status; }
+            }
+            ToolButton { icon: @image-url("icons/close.svg"); label: Ui.de ? "Schließen" : "Close"; activated => {Ui.modal = 0;} }
+        }
+        Rectangle { height: 45px; ReviewText { content: Ui.detail; } }
+        Rectangle {
+            background: Ink.canvas; border-radius: 12px; height: 78px;
+            HorizontalLayout {
+                padding-left: 14px; padding-right: 14px; spacing: 12px;
+                Datum { label: Ui.de ? "Größe" : "Size"; value: Ui.item.size; }
+                Datum { label: Ui.de ? "Dateien" : "Files"; value: Ui.files; }
+                Datum { label: Ui.de ? "Geändert" : "Modified"; value: Ui.item.date; }
+                Datum { label: Ui.de ? "Konfidenz" : "Confidence"; value: Ui.confidence; }
+            }
+        }
+        HorizontalLayout {
+            height: 23px; spacing: 10px;
+            Txt { text: "Installation  ·  " + Ui.method; font-weight: 600; horizontal-stretch: 1; }
+            Small { text: Ui.safety; font-weight: 600; color: Ui.item.pickable ? Ink.warning : Ink.muted; }
+        }
+        Txt { height: 64px; text: Ui.reason; wrap: word-wrap; color: Ink.label; }
+        Txt { height: 20px; text: Ui.de ? "Dateivorschau" : "File preview"; font-weight: 600; }
+        ReviewText { content: Ui.preview; vertical-stretch: 1; }
+        Rectangle { height: 1px; background: Ink.rule; }
+        HorizontalLayout {
+            height: 40px; spacing: 8px;
+            ActionButton {
+                icon: @image-url("icons/open.svg"); has-icon: true;
+                label: Ui.de ? "Im Dateimanager" : "File manager";
+                activated => { Ui.open(Ui.item.id); }
+            }
+            ActionButton {
+                icon: @image-url("icons/ban.svg"); has-icon: true;
+                label: Ui.de ? "Ausschließen" : "Exclude"; enabled: !Ui.scanning;
+                activated => { Ui.exclude(Ui.item.id); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            ActionButton {
+                primary: true; enabled: Ui.item.pickable && !Ui.scanning;
+                label: Ui.item.selected ? (Ui.de ? "Abwählen" : "Deselect") : (Ui.de ? "Auswählen" : "Select");
+                activated => { Ui.toggle(Ui.item.id); Ui.modal = 0; }
+            }
+        }
+    }
+}
+
+component Confirmation inherits Card {
+    property <bool> info: Ui.modal == 3;
+    height: 400px; width: 568px;
+    VerticalLayout {
+        padding: 26px; spacing: 17px;
+        HorizontalLayout {
+            height: 42px; spacing: 12px;
+            Tile {
+                icon: root.info ? @image-url("icons/info.svg") : Ui.page == 3 ? Ui.icons[3] :
+                    Ui.page == 4 ? @image-url("icons/restore.svg") : Ui.icons[4];
+                tone: !root.info && Ui.page == 3 ? Ink.warning : Ink.teal;
+                fill: !root.info && Ui.page == 3 ? Ink.peach : Ink.tint;
+            }
+            Heading { text: Ui.confirmation; font-size: 19px; horizontal-stretch: 1; }
+        }
+        if !root.info: Txt {
+            height: 78px; wrap: word-wrap; color: Ink.label;
+            text: Ui.page == 3 ? (Ui.de ? "Das Paket wird systemweit entfernt. Diese Aktion ist nicht über den Papierkorb rückgängig zu machen. Abhängigkeiten werden vor der Freigabe erneut geprüft." :
+                "This removes the package system-wide. It cannot be restored from the trash. Dependencies will be checked again before authorization.") :
+                Ui.page == 4 ? (Ui.de ? "Der ursprüngliche Pfad wird wiederhergestellt. Vorhandene Dateien werden nicht überschrieben." :
+                "Restore the original path. Existing items will be left untouched.") :
+                (Ui.de ? "Schließe betroffene Apps. Auch persönliche Daten können enthalten sein. Speicher wird erst frei, wenn du den Papierkorb leerst." :
+                "Close the affected apps. Items may include personal data. Space is reclaimed only after you empty the trash.");
+        }
+        ReviewText { content: Ui.confirm-list; vertical-stretch: 1; }
+        HorizontalLayout {
+            height: 40px; spacing: 10px;
+            Rectangle { horizontal-stretch: 1; }
+            if !root.info: ActionButton {
+                label: Ui.de ? "Abbrechen" : "Cancel"; activated => { Ui.modal = 0; }
+            }
+            ActionButton {
+                primary: true; danger: Ui.page == 3 && !root.info;
+                label: root.info ? "OK" : Ui.page == 3 ? (Ui.de ? "Paket entfernen" : "Remove package") :
+                    Ui.page == 4 ? (Ui.de ? "Wiederherstellen" : "Restore") : (Ui.de ? "In den Papierkorb" : "Move to trash");
+                activated => { if root.info { Ui.modal = 0; } else {Ui.confirm();} }
+            }
+        }
+    }
+}
+
+export component Overlay inherits Rectangle {
+    background: #06152266;
+    TouchArea { clicked => { if !Ui.busy {Ui.modal = 0;} } }
+    if Ui.modal == 1: Details {}
+    if Ui.modal == 2 || Ui.modal == 3: Confirmation {}
+    if Ui.busy: Card {
+        width: 420px; height: 112px;
+        HorizontalLayout {
+            padding: 23px; spacing: 15px;
+            Tile { icon: @image-url("icons/shield.svg"); }
+            Txt { text: Ui.phase; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+    }
+}

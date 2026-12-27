@@ -1,0 +1,27 @@
+[package]
+name = "cleantrace-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+png = "0.18"
+
+[dependencies]
+anyhow.workspace = true
+rustix.workspace = true
+cleantrace-core.workspace = true
+cleantrace-packages.workspace = true
+cleantrace-storage.workspace = true
+cleantrace-cleaner.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[[bin]]
+name = "trashsweeper"
+path = "src/main.rs"

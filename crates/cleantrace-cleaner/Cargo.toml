@@ -1,0 +1,15 @@
+[package]
+name = "cleantrace-cleaner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+rustix.workspace = true
+chrono.workspace = true
+cleantrace-core.workspace = true
+cleantrace-storage.workspace = true

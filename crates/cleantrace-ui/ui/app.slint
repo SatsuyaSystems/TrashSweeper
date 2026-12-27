@@ -1,0 +1,152 @@
+import { Overlay } from "dialogs.slint";
+import { Lists } from "lists.slint";
+import { Ui, Ink, Row, Glyph, Card, Txt, Heading, Small, ActionButton, ToolButton, ScanButton, Meter } from "shared.slint";
+import { Dashboard } from "dashboard.slint";
+export { Ui, Row }
+
+component NavItem inherits Rectangle {
+    in property <int> id;
+    in property <bool> collapsed;
+    property <bool> current: Ui.page == id;
+    height: 45px;
+    background: current ? Ink.tint : hit.has-hover ? Ink.soft : transparent;
+    border-radius: 11px;
+    animate background { duration: 155ms; }
+    accessible-role: button;
+    accessible-label: Ui.titles[root.id];
+    accessible-action-default => {Ui.navigate(root.id);}
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 10px; spacing: 13px;
+        Glyph { source: Ui.icons[root.id]; colorize: root.current ? Ink.teal : Ink.label; }
+        if !root.collapsed: Txt {
+            text: Ui.titles[root.id]; color: root.current ? Ink.teal : Ink.label;
+            font-weight: root.current ? 700 : 500; horizontal-stretch: 1;
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer; clicked => { Ui.navigate(root.id); }
+        changed has-hover => {
+            if self.has-hover && root.collapsed {
+                Ui.tip-y = self.absolute-position.y;
+                Ui.tip = root.id;
+            } else if Ui.tip == root.id { Ui.tip = -1; }
+        }
+    }
+}
+
+component Sidebar inherits Rectangle {
+    in property <bool> small;
+    width: small ? 76px : 232px;
+    background: Ink.card;
+    Rectangle { width: 1px; x: parent.width - 1px; background: Ink.rule; }
+    VerticalLayout {
+        padding-left: 14px; padding-right: 14px; padding-top: 21px; padding-bottom: 20px;
+        spacing: 5px;
+        HorizontalLayout {
+            padding-left: root.small ? 5px : 9px;
+            spacing: 11px; height: 48px;
+            Image { source: @image-url("icons/mark.svg"); width: 38px; min-height: 38px; }
+            if !root.small: Heading { text: "TrashSweeper"; font-size: 19px; letter-spacing: -0.65px; horizontal-stretch: 1; }
+        }
+        Rectangle { height: 21px; }
+        NavItem { id: 0; collapsed: root.small; }
+        Rectangle { height: 10px; }
+        if !root.small: Rectangle { height: 25px; Small {
+            height: 25px; text: Ui.de ? "BEREINIGUNG" : "CLEANUP";
+            font-weight: 650; font-size: 11px; letter-spacing: 1.15px;
+            x: 14px; width: 165px; }
+        }
+        NavItem { id: 1; collapsed: root.small; }
+        NavItem { id: 2; collapsed: root.small; }
+        NavItem { id: 3; collapsed: root.small; }
+        Rectangle { height: 29px; Rectangle { background: Ink.rule; height: 1px; width: parent.width - 24px; } }
+        NavItem { id: 4; collapsed: root.small; }
+        NavItem { id: 5; collapsed: root.small; }
+        Rectangle { vertical-stretch: 1; }
+        if !root.small: Rectangle {
+            height: 64px; border-radius: 13px; background: Ink.canvas;
+            HorizontalLayout {
+                padding-left: 14px; spacing: 11px;
+                Glyph { source: @image-url("icons/shield.svg"); colorize: Ink.teal; width: 23px; min-height: 23px; }
+                VerticalLayout {
+                    alignment: center; spacing: 2px;
+                    Txt { text: Ui.de ? "Sicherer Scan" : "Safe scan"; font-weight: 600; font-size: 13px; }
+                    Small { text: Ui.de ? "Nur Lesezugriff" : "Read-only access"; font-size: 12px; }
+                }
+            }
+        }
+        Rectangle { height: 5px; }
+        NavItem { id: 6; collapsed: root.small; }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "TrashSweeper";
+    icon: @image-url("icons/mark.svg");
+    min-width: 760px; min-height: 670px;
+    preferred-width: 1136px; preferred-height: 790px;
+    background: Ink.canvas;
+    default-font-family: "Noto Sans";
+    default-font-size: 14px;
+    property <bool> compact: self.width < 960px;
+    property <length> pad: self.width < 1030px ? 22px : 34px;
+    forward-focus: shortcuts;
+    shortcuts := FocusScope {
+        key-pressed(event) => {
+            if Ui.busy { return accept; }
+            if event.text == Key.Escape {
+                if Ui.modal != 0 { Ui.modal = 0; }
+                else if Ui.scanning { Ui.scan(); }
+                else if Ui.query != "" { Ui.query = ""; Ui.refresh(); }
+                else if Ui.results { Ui.toggle(-1); }
+                return accept;
+            }
+            if Ui.modal == 0 && !Ui.scanning && event.text == Key.F5 {
+                Ui.scan();
+                return accept;
+            }
+            if Ui.modal == 0 && event.modifiers.control && event.text.is-float() {
+                if event.text.to-float() >= 1 && event.text.to-float() <= 7 {
+                    Ui.navigate(round(event.text.to-float()) - 1);
+                    return accept;
+                }
+            }
+            return reject;
+        }
+    HorizontalLayout { x: 0; y: 0; width: root.width; height: root.height;
+        Sidebar { small: root.compact; }
+        VerticalLayout {
+            padding: root.pad; padding-top: 26px; padding-bottom: 28px;
+            spacing: 23px;
+            HorizontalLayout {
+                height: 44px; spacing: 13px;
+                Heading {
+                    text: Ui.titles[Ui.page]; font-size: 28px; letter-spacing: -0.85px;
+                    horizontal-stretch: 1;
+                }
+                if Ui.page == 0: HorizontalLayout {
+                    spacing: 7px; padding-right: 6px;
+                    Glyph { source: @image-url("icons/clock.svg"); width: 16px; min-height: 16px; }
+                    Small { text: Ui.scanning ? (Ui.de ? "Scan läuft" : "Scanning") :
+                        Ui.scanned ? ((Ui.de ? "Letzter Scan  " : "Last scan  ") + Ui.last-scan) :
+                        (Ui.de ? "Noch kein Scan" : "No scans yet"); }
+                }
+                if Ui.page > 0 && Ui.page <= 3: ScanButton {}
+                ToolButton {
+                    outlined: true; icon: Ui.night ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
+                    label: Ui.de ? "Design wechseln" : "Toggle theme";
+                    activated => { Ui.theme(); }
+                }
+            }
+            if Ui.page == 0: Dashboard {}
+            if Ui.page > 0: Lists {}
+        }
+    }
+    if Ui.tip >= 0 && root.compact: Rectangle {
+        x: 71px; y: Ui.tip-y + 5px;
+        background: Ink.text; border-radius: 8px; width: tooltip.preferred-width + 24px; height: 35px;
+        tooltip := Small { text: Ui.titles[Ui.tip]; color: Ink.card; font-weight: 600; }
+    }
+    if Ui.modal != 0 || Ui.busy: Overlay {}
+    }
+}
